@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FISHERMAN SEA FOODS — Admin Panel</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Chart.js CDN for Analytics Graph -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Supabase JS SDK (v2) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#FFFBEB',
+              100: '#FEF3C7',
+              200: '#FDE68A',
+              400: '#FBBF24',
+              500: '#F59E0B',
+              600: '#D97706',
+              700: '#B45309',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-start: #FFFFFF;
+      --bg-end: #FFFDF9;
+      --brand-orange: #F59E0B;
+      --brand-orange-dark: #D97706;
+      --text-primary: #111827;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background:
+        radial-gradient(circle at 10% 0%, rgba(245, 158, 11, 0.08), transparent 40%),
+        radial-gradient(circle at 90% 5%, rgba(255, 152, 0, 0.07), transparent 40%),
+        linear-gradient(180deg, var(--bg-start) 0%, var(--bg-end) 100%);
+      min-height: 100vh;
+      color: var(--text-primary);
+    }
+
+    .card-surface {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(245, 158, 11, 0.22);
+      box-shadow: 0 8px 24px -10px rgba(217, 119, 6, 0.12);
+    }
+
+    .input-clean {
+      background: #FFFFFF;
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .input-clean:focus {
+      outline: none;
+      border-color: #F59E0B;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+    }
+
+    .btn-orange {
+      background: linear-gradient(135deg, #FFB020 0%, #F59E0B 60%, #FF9800 100%);
+      color: #FFFFFF;
+      box-shadow: 0 6px 16px -6px rgba(217, 119, 6, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .btn-orange:hover {
+      background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+      box-shadow: 0 8px 20px -6px rgba(217, 119, 6, 0.52);
+    }
+    .btn-orange:active {
+      transform: scale(0.98);
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      height: 5px;
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(245, 158, 11, 0.35);
+      border-radius: 999px;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 14px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake-anim {
+      animation: shake 0.32s ease;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-brand-200 selection:text-gray-900 pb-16">
+
+  <!-- ===================================== -->
+  <!-- MAIN ADMIN PANEL (DIRECT ACCESS)      -->
+  <!-- ===================================== -->
+  <div id="adminApp" class="max-w-5xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 space-y-5">
+    <header class="card-surface rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-brand-50 border border-brand-200 flex items-center justify-center font-black text-brand-700">
+          FS
+        </div>
+        <div>
+          <h1 class="text-lg font-black text-gray-900 leading-tight">FISHERMAN Admin</h1>
+          <p class="text-xs font-semibold text-brand-600">Supabase Live Cloud Backend</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="openAddFishBtn" class="px-4 py-2 rounded-2xl text-xs font-bold btn-orange">+ Add New Fish</button>
+      </div>
+    </header>
+
+    <!-- Admin Tabs -->
+    <div class="flex items-center gap-1.5 overflow-x-auto custom-scroll">
+      <button type="button" data-adm-tab="stock" class="adm-tab-btn shrink-0 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition btn-orange">Stock Control</button>
+      <button type="button" data-adm-tab="graph" class="adm-tab-btn shrink-0 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition text-gray-700 hover:bg-brand-50">Graph & History</button>
+      <button type="button" data-adm-tab="settings" class="adm-tab-btn shrink-0 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition text-gray-700 hover:bg-brand-50">Branches & Settings</button>
+    </div>
+
+    <!-- TAB 1: Stock -->
+    <section id="admTabStock" class="space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="card-surface rounded-3xl p-4">
+          <p class="text-xs font-semibold text-gray-500">Total Stock</p>
+          <p id="admTotalStock" class="text-2xl font-black text-gray-900 tabular-nums mt-0.5">0 pkts</p>
+        </div>
+        <div class="card-surface rounded-3xl p-4">
+          <p class="text-xs font-semibold text-gray-500">Fish Varieties</p>
+          <p id="admTotalItems" class="text-2xl font-black text-gray-900 tabular-nums mt-0.5">0</p>
+        </div>
+      </div>
+      <div id="adminFishList" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 2: Graph & History -->
+    <section id="admTabGraph" class="hidden space-y-4">
+      <div class="card-surface rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-extrabold text-gray-900">Stock Movement Graph</h2>
+          <div class="flex items-center gap-1 bg-brand-50 p-1 rounded-2xl border border-brand-100">
+            <button type="button" data-tf="daily" class="tf-btn px-3 py-1.5 rounded-xl text-xs font-bold transition btn-orange">Daily</button>
+            <button type="button" data-tf="weekly" class="tf-btn px-3 py-1.5 rounded-xl text-xs font-bold transition text-gray-700 hover:bg-white">Weekly</button>
+            <button type="button" data-tf="monthly" class="tf-btn px-3 py-1.5 rounded-xl text-xs font-bold transition text-gray-700 hover:bg-white">Monthly</button>
+            <button type="button" data-tf="yearly" class="tf-btn px-3 py-1.5 rounded-xl text-xs font-bold transition text-gray-700 hover:bg-white">Yearly</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-center">
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-2.5">
+            <p class="text-[11px] font-semibold text-emerald-700">Total In</p>
+            <p id="graphTotalIn" class="text-base font-black text-emerald-700 tabular-nums">0 pkts</p>
+          </div>
+          <div class="rounded-2xl bg-gray-50 border border-gray-200 p-2.5">
+            <p class="text-[11px] font-semibold text-gray-600">Total Out</p>
+            <p id="graphTotalOut" class="text-base font-black text-gray-900 tabular-nums">0 pkts</p>
+          </div>
+        </div>
+        <div class="h-64"><canvas id="movementChart"></canvas></div>
+      </div>
+
+      <div class="card-surface rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-extrabold text-gray-900">History (<span id="historyCount">0</span>)</h2>
+          <button type="button" id="exportCsvBtn" class="px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold">Export CSV</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <select id="historyFilterFish" class="input-clean rounded-xl px-3 py-2 text-xs font-semibold"><option value="ALL">All Fish</option></select>
+          <select id="historyFilterBranch" class="input-clean rounded-xl px-3 py-2 text-xs font-semibold"><option value="ALL">All Branches</option></select>
+          <select id="historyFilterType" class="input-clean rounded-xl px-3 py-2 text-xs font-semibold">
+            <option value="ALL">All Types</option>
+            <option value="IN">IN (Keriyathu)</option>
+            <option value="OUT">OUT (Poyathu)</option>
+          </select>
+        </div>
+        <div id="historyList" class="divide-y divide-gray-100 max-h-96 overflow-y-auto custom-scroll"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Branches & Settings -->
+    <section id="admTabSettings" class="hidden space-y-4">
+      <div class="card-surface rounded-3xl p-4 sm:p-5 space-y-3">
+        <h2 class="text-sm font-extrabold text-gray-900">Branches</h2>
+        <form id="addBranchForm" class="flex gap-2">
+          <input type="text" id="newBranchInput" placeholder="e.g. Kochi Main" required class="input-clean flex-1 rounded-xl px-3.5 py-2 text-sm font-medium" />
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold btn-orange">Add</button>
+        </form>
+        <div id="branchesList" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div class="card-surface rounded-3xl p-4 sm:p-5 space-y-3">
+        <h2 class="text-sm font-extrabold text-gray-900">Danger Zone</h2>
+        <button type="button" id="resetDataBtn" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">Reset All Data</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Add / Edit Fish Modal -->
+  <div id="fishModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-gray-900/45 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-brand-200">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="fishModalTitle" class="text-base font-extrabold text-gray-900">Add New Fish</h3>
+        <button type="button" id="closeFishModalBtn" class="w-8 h-8 rounded-full hover:bg-gray-100 text-gray-500">✕</button>
+      </div>
+      <form id="fishForm" class="space-y-3">
+        <input type="hidden" id="editFishId" />
+        <div>
+          <label for="fishNameInput" class="block text-xs font-semibold text-gray-700 mb-1">English Name *</label>
+          <input type="text" id="fishNameInput" placeholder="e.g. Chemmeen" required class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-900" />
+        </div>
+        <div>
+          <label for="fishMalInput" class="block text-xs font-semibold text-gray-700 mb-1">Malayalam Name (Optional)</label>
+          <input type="text" id="fishMalInput" placeholder="e.g. ചെമ്മീൻ" class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-900" />
+        </div>
+        <div>
+          <label for="fishCatInput" class="block text-xs font-semibold text-gray-700 mb-1">Category *</label>
+          <select id="fishCatInput" required class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-900">
+            <option value="Meat Fish">Meat Fish</option>
+            <option value="Normal Fish">Normal Fish</option>
+          </select>
+        </div>
+        <div id="openingStockWrap">
+          <label for="fishOpeningInput" class="block text-xs font-semibold text-gray-700 mb-1">Opening Stock (Packets, Optional)</label>
+          <input type="number" id="fishOpeningInput" min="0" step="1" placeholder="e.g. 20" class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-bold text-gray-900" />
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="cancelFishModalBtn" class="flex-1 py-2.5 rounded-xl bg-gray-100 text-gray-700 font-semibold text-sm">Cancel</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl font-bold text-sm btn-orange">Save Fish</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Stock In / Out Modal -->
+  <div id="stockModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-gray-900/45 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-brand-200">
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <h3 id="stockModalTitle" class="text-base font-extrabold text-gray-900">Update Stock</h3>
+          <p id="stockModalSub" class="text-xs text-gray-500 mt-0.5"></p>
+        </div>
+        <button type="button" id="closeStockModalBtn" class="w-8 h-8 rounded-full hover:bg-gray-100 text-gray-500">✕</button>
+      </div>
+      <form id="stockForm" class="space-y-3">
+        <input type="hidden" id="stockFishId" />
+        <input type="hidden" id="stockType" />
+        <div>
+          <label for="stockWeight" class="block text-xs font-semibold text-gray-700 mb-1">Packets *</label>
+          <input type="number" id="stockWeight" min="1" step="1" required class="input-clean w-full rounded-xl px-3.5 py-2.5 text-base font-black text-gray-900" />
+          <div class="flex gap-1.5 mt-2">
+            <button type="button" data-pkt="5" class="quick-pkt flex-1 py-1 rounded-lg bg-brand-50 border border-brand-200 text-xs font-bold text-brand-700">5</button>
+            <button type="button" data-pkt="10" class="quick-pkt flex-1 py-1 rounded-lg bg-brand-50 border border-brand-200 text-xs font-bold text-brand-700">10</button>
+            <button type="button" data-pkt="20" class="quick-pkt flex-1 py-1 rounded-lg bg-brand-50 border border-brand-200 text-xs font-bold text-brand-700">20</button>
+            <button type="button" data-pkt="50" class="quick-pkt flex-1 py-1 rounded-lg bg-brand-50 border border-brand-200 text-xs font-bold text-brand-700">50</button>
+          </div>
+        </div>
+        <div id="stockBranchWrap" class="hidden">
+          <label for="stockBranch" class="block text-xs font-semibold text-gray-700 mb-1">Branch</label>
+          <select id="stockBranch" class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-medium"></select>
+        </div>
+        <div>
+          <label for="stockDate" class="block text-xs font-semibold text-gray-700 mb-1">Date</label>
+          <input type="date" id="stockDate" class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-medium" />
+        </div>
+        <div>
+          <label for="stockNote" class="block text-xs font-semibold text-gray-700 mb-1">Note (Optional)</label>
+          <input type="text" id="stockNote" placeholder="e.g. Morning delivery" class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-medium" />
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="cancelStockModalBtn" class="flex-1 py-2.5 rounded-xl bg-gray-100 text-gray-700 font-semibold text-sm">Cancel</button>
+          <button type="submit" id="saveStockBtn" class="flex-1 py-2.5 rounded-xl font-bold text-sm btn-orange">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-gray-900/45 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-xs w-full p-5 shadow-2xl border border-brand-200 text-center space-y-3">
+      <h3 id="confirmTitle" class="text-base font-extrabold text-gray-900">Confirm</h3>
+      <p id="confirmText" class="text-xs text-gray-500"></p>
+      <div class="flex gap-2 pt-1">
+        <button type="button" id="confirmCancelBtn" class="flex-1 py-2.5 rounded-xl bg-gray-100 text-gray-700 font-semibold text-sm">Cancel</button>
+        <button type="button" id="confirmOkBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden toast-anim px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold text-white"></div>
+
+  <script>
+    const SUPABASE_URL = 'https://qsuayqxxmobhrpptwqch.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_fri778lSvGM2CIzPjxPZ3g_512h_jvu';
+    const supabaseClient = (typeof supabase !== 'undefined')
+      ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    const KEY_FISH = 'fisherman_simple_fish_v1';
+    const KEY_LOGS = 'fisherman_simple_logs_v1';
+    const KEY_BRANCHES = 'fisherman_simple_branches_v1';
+
+    let fishItems = loadJSON(KEY_FISH, []);
+    let logs = loadJSON(KEY_LOGS, []);
+    let branches = loadJSON(KEY_BRANCHES, ['Kochi Main']);
+    let timeframe = 'daily';
+    let chartInstance = null;
+    let pendingConfirmFn = null;
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '';
+      const p = iso.split('-');
+      if (p.length !== 3) return iso;
+      return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+        .toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function formatPkts(n) {
+      return Math.round(Number(n) || 0).toLocaleString('en-IN');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      const bg = type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-gray-800' : 'bg-emerald-600';
+      el.className = `fixed bottom-5 left-1/2 -translate-x-1/2 z-50 toast-anim px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold text-white ${bg}`;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function getStockForFish(fishId) {
+      let s = 0;
+      logs.forEach(l => {
+        if (l.fishId !== fishId) return;
+        s += l.type === 'IN' ? (Number(l.weight) || 0) : -(Number(l.weight) || 0);
+      });
+      return Math.max(0, Math.round(s));
+    }
+
+    function getTotalStock() {
+      return fishItems.reduce((sum, f) => sum + getStockForFish(f.id), 0);
+    }
+
+    async function saveState() {
+      localStorage.setItem(KEY_FISH, JSON.stringify(fishItems));
+      localStorage.setItem(KEY_LOGS, JSON.stringify(logs));
+      localStorage.setItem(KEY_BRANCHES, JSON.stringify(branches));
+
+      if (supabaseClient) {
+        try {
+          await supabaseClient.from('app_state').upsert({
+            id: 'main',
+            data: { fishItems, logs, branches, updatedAt: Date.now() },
+            updated_at: new Date().toISOString()
+          });
+        } catch (err) {
+          console.warn('Supabase save error:', err);
+          showToast('Cloud sync failed', 'error');
+        }
+      }
+    }
+
+    async function loadCloudState() {
+      if (!supabaseClient) return;
+      try {
+        const { data: row, error } = await supabaseClient
+          .from('app_state')
+          .select('data')
+          .eq('id', 'main')
+          .single();
+
+        if (!error && row?.data) {
+          if (Array.isArray(row.data.fishItems)) fishItems = row.data.fishItems;
+          if (Array.isArray(row.data.logs)) logs = row.data.logs;
+          if (Array.isArray(row.data.branches)) branches = row.data.branches;
+          localStorage.setItem(KEY_FISH, JSON.stringify(fishItems));
+          localStorage.setItem(KEY_LOGS, JSON.stringify(logs));
+          localStorage.setItem(KEY_BRANCHES, JSON.stringify(branches));
+          renderAll();
+        }
+      } catch (err) {
+        console.warn('Supabase load error:', err);
+      }
+    }
+
+    // --- Direct Admin Panel Load (No Login Screen) ---
+    function initAdminPanel() {
+      loadCloudState();
+      renderAll();
+    }
+
+    // --- Tabs ---
+    const admTabMap = { stock: 'admTabStock', graph: 'admTabGraph', settings: 'admTabSettings' };
+    document.querySelectorAll('.adm-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-adm-tab');
+        document.querySelectorAll('.adm-tab-btn').forEach(b => {
+          b.className = 'adm-tab-btn shrink-0 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition text-gray-700 hover:bg-brand-50';
+        });
+        btn.className = 'adm-tab-btn shrink-0 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition btn-orange';
+        Object.entries(admTabMap).forEach(([k, id]) => {
+          document.getElementById(id).classList.toggle('hidden', k !== target);
+        });
+        if (target === 'graph') renderGraph();
+      });
+    });
+
+    // --- Render Fish List ---
+    function renderAdminList() {
+      document.getElementById('admTotalStock').textContent = `${formatPkts(getTotalStock())} pkts`;
+      document.getElementById('admTotalItems').textContent = fishItems.length;
+
+      const list = document.getElementById('adminFishList');
+      if (fishItems.length === 0) {
+        list.innerHTML = `<div class="card-surface rounded-3xl p-8 text-center"><p class="text-sm font-bold text-gray-800">No fish items yet</p><p class="text-xs text-gray-500 mt-1">Click <strong>+ Add New Fish</strong> above to start.</p></div>`;
+        return;
+      }
+
+      list.innerHTML = fishItems.map(f => {
+        const stock = getStockForFish(f.id);
+        return `
+          <div class="card-surface rounded-3xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-base font-black text-gray-900">${escapeHtml(f.name)}</h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${f.category === 'Meat Fish' ? 'bg-brand-100 text-brand-700' : 'bg-gray-100 text-gray-700'}">${escapeHtml(f.category || 'Fish')}</span>
+              </div>
+              <p class="text-xs text-gray-500 mt-0.5">${f.malayalam ? escapeHtml(f.malayalam) + ' • ' : ''}Available: <strong class="text-gray-900 tabular-nums">${formatPkts(stock)} pkts</strong></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-quick-in="${escapeHtml(f.id)}" class="quick-in-btn px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-black">+1</button>
+              <button type="button" data-quick-out="${escapeHtml(f.id)}" class="quick-out-btn px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-black">−1</button>
+              <button type="button" data-modal-in="${escapeHtml(f.id)}" class="modal-in-btn px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">+ Add</button>
+              <button type="button" data-modal-out="${escapeHtml(f.id)}" class="modal-out-btn px-3.5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold">− Remove</button>
+              <button type="button" data-edit-fish="${escapeHtml(f.id)}" class="edit-fish-btn px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold">Edit</button>
+              <button type="button" data-del-fish="${escapeHtml(f.id)}" class="del-fish-btn px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">Del</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.quick-in-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-quick-in');
+          const fish = fishItems.find(f => f.id === id);
+          if (!fish) return;
+          logs.push({ id: 'log-' + Date.now(), fishId: id, fishName: fish.name, type: 'IN', weight: 1, branch: '', date: getTodayISO(), note: 'Quick +1', createdAt: Date.now() });
+          saveState(); renderAll(); showToast(`+1 pkt ${fish.name}`);
+        });
+      });
+
+      document.querySelectorAll('.quick-out-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-quick-out');
+          const fish = fishItems.find(f => f.id === id);
+          if (!fish) return;
+          logs.push({ id: 'log-' + Date.now(), fishId: id, fishName: fish.name, type: 'OUT', weight: 1, branch: '', date: getTodayISO(), note: 'Quick −1', createdAt: Date.now() });
+          saveState(); renderAll(); showToast(`−1 pkt ${fish.name}`);
+        });
+      });
+
+      document.querySelectorAll('.modal-in-btn').forEach(btn => btn.addEventListener('click', () => openStockModal(btn.getAttribute('data-modal-in'), 'IN')));
+      document.querySelectorAll('.modal-out-btn').forEach(btn => btn.addEventListener('click', () => openStockModal(btn.getAttribute('data-modal-out'), 'OUT')));
+      document.querySelectorAll('.edit-fish-btn').forEach(btn => btn.addEventListener('click', () => openFishModal(btn.getAttribute('data-edit-fish'))));
+      document.querySelectorAll('.del-fish-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-fish');
+          const fish = fishItems.find(f => f.id === id);
+          openConfirm(`Delete ${fish?.name || 'Fish'}?`, 'This removes the fish and all its movement history.', () => {
+            fishItems = fishItems.filter(f => f.id !== id);
+            logs = logs.filter(l => l.fishId !== id);
+            saveState(); renderAll(); showToast('Fish deleted');
+          });
+        });
+      });
+    }
+
+    function renderBranches() {
+      const list = document.getElementById('branchesList');
+      const stockSel = document.getElementById('stockBranch');
+      const histSel = document.getElementById('historyFilterBranch');
+      const curStock = stockSel.value, curHist = histSel.value;
+
+      stockSel.innerHTML = `<option value="">-- Select Branch --</option>` + branches.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+      if (branches.includes(curStock)) stockSel.value = curStock;
+
+      histSel.innerHTML = `<option value="ALL">All Branches</option>` + branches.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+      if (curHist === 'ALL' || branches.includes(curHist)) histSel.value = curHist;
+
+      list.innerHTML = branches.length === 0
+        ? `<p class="text-xs text-gray-400">No branches added yet.</p>`
+        : branches.map(b => `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-50 border border-brand-200 text-xs font-bold text-gray-800">${escapeHtml(b)} <button type="button" data-del-branch="${escapeHtml(b)}" class="del-branch-btn text-rose-500 hover:text-rose-700 font-black ml-0.5">✕</button></span>`).join('');
+
+      document.querySelectorAll('.del-branch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const name = btn.getAttribute('data-del-branch');
+          openConfirm(`Remove "${name}"?`, 'Existing history entries will keep the branch name.', () => {
+            branches = branches.filter(x => x !== name);
+            saveState(); renderAll(); showToast(`Removed "${name}"`);
+          });
+        });
+      });
+    }
+
+    function renderGraph() {
+      const canvas = document.getElementById('movementChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const labels = [], inData = [], outData = [];
+      const now = new Date();
+
+      if (timeframe === 'daily') {
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(now); d.setDate(now.getDate() - i);
+          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          labels.push(d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }));
+          let sIn = 0, sOut = 0;
+          logs.forEach(l => { if (l.date === iso) { if (l.type === 'IN') sIn += Number(l.weight) || 0; else sOut += Number(l.weight) || 0; } });
+          inData.push(sIn); outData.push(sOut);
+        }
+      } else if (timeframe === 'weekly') {
+        for (let w = 3; w >= 0; w--) {
+          const end = new Date(now); end.setDate(now.getDate() - w * 7);
+          const start = new Date(end); start.setDate(end.getDate() - 6);
+          const sIso = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+          const eIso = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+          labels.push(`Wk ${4 - w}`);
+          let sIn = 0, sOut = 0;
+          logs.forEach(l => { if (l.date >= sIso && l.date <= eIso) { if (l.type === 'IN') sIn += Number(l.weight) || 0; else sOut += Number(l.weight) || 0; } });
+          inData.push(sIn); outData.push(sOut);
+        }
+      } else if (timeframe === 'monthly') {
+        for (let m = 5; m >= 0; m--) {
+          const d = new Date(now.getFullYear(), now.getMonth() - m, 1);
+          const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          labels.push(d.toLocaleDateString('en-IN', { month: 'short' }));
+          let sIn = 0, sOut = 0;
+          logs.forEach(l => { if ((l.date || '').startsWith(ym)) { if (l.type === 'IN') sIn += Number(l.weight) || 0; else sOut += Number(l.weight) || 0; } });
+          inData.push(sIn); outData.push(sOut);
+        }
+      } else {
+        for (let y = 2; y >= 0; y--) {
+          const yr = String(now.getFullYear() - y); labels.push(yr);
+          let sIn = 0, sOut = 0;
+          logs.forEach(l => { if ((l.date || '').startsWith(yr)) { if (l.type === 'IN') sIn += Number(l.weight) || 0; else sOut += Number(l.weight) || 0; } });
+          inData.push(sIn); outData.push(sOut);
+        }
+      }
+
+      document.getElementById('graphTotalIn').textContent = `${formatPkts(inData.reduce((a, b) => a + b, 0))} pkts`;
+      document.getElementById('graphTotalOut').textContent = `${formatPkts(outData.reduce((a, b) => a + b, 0))} pkts`;
+
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: { labels, datasets: [{ label: 'Packets In', data: inData, backgroundColor: '#F59E0B', borderRadius: 8 }, { label: 'Packets Out', data: outData, backgroundColor: '#111827', borderRadius: 8 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+    }
+
+    function getFilteredHistory() {
+      const fId = document.getElementById('historyFilterFish').value;
+      const bF = document.getElementById('historyFilterBranch').value;
+      const tF = document.getElementById('historyFilterType').value;
+      return logs.filter(l => (fId === 'ALL' || l.fishId === fId) && (bF === 'ALL' || l.branch === bF) && (tF === 'ALL' || l.type === tF))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    function renderHistory() {
+      const sel = document.getElementById('historyFilterFish');
+      const cur = sel.value;
+      sel.innerHTML = `<option value="ALL">All Fish</option>` + fishItems.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`).join('');
+      if (cur && (cur === 'ALL' || fishItems.some(f => f.id === cur))) sel.value = cur;
+
+      const rows = getFilteredHistory();
+      document.getElementById('historyCount').textContent = rows.length;
+      const list = document.getElementById('historyList');
+      if (rows.length === 0) {
+        list.innerHTML = `<p class="text-xs text-gray-400 py-8 text-center">No stock history recorded yet.</p>`;
+        return;
+      }
+
+      list.innerHTML = rows.map(l => {
+        const isIn = l.type === 'IN';
+        return `
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-sm text-gray-900">${escapeHtml(l.fishName || 'Fish')}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isIn ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-100 text-brand-700'}">${isIn ? '↓ IN' : '↑ OUT'}</span>
+                ${l.branch ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700 border border-gray-200">${escapeHtml(l.branch)}</span>` : ''}
+              </div>
+              <p class="text-[11px] text-gray-500 mt-0.5">${formatDate(l.date)}${l.note ? ' • ' + escapeHtml(l.note) : ''}</p>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <span class="text-sm font-black tabular-nums ${isIn ? 'text-emerald-700' : 'text-gray-900'}">${isIn ? '+' : '−'}${formatPkts(l.weight)} pkts</span>
+              <button type="button" data-del-log="${escapeHtml(l.id)}" class="del-log-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.del-log-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-log');
+          openConfirm('Delete Entry?', 'Remove this stock movement record?', () => {
+            logs = logs.filter(l => l.id !== id);
+            saveState(); renderAll(); showToast('Entry deleted');
+          });
+        });
+      });
+    }
+
+    function renderAll() {
+      renderAdminList();
+      renderBranches();
+      renderHistory();
+      renderGraph();
+    }
+
+    // --- Modals & Events ---
+    document.querySelectorAll('.tf-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        timeframe = btn.getAttribute('data-tf');
+        document.querySelectorAll('.tf-btn').forEach(b => b.className = 'tf-btn px-3 py-1.5 rounded-xl text-xs font-bold transition text-gray-700 hover:bg-white');
+        btn.className = 'tf-btn px-3 py-1.5 rounded-xl text-xs font-bold transition btn-orange';
+        renderGraph();
+      });
+    });
+
+    const stockModal = document.getElementById('stockModal');
+    function openStockModal(fishId, type) {
+      const fish = fishItems.find(f => f.id === fishId);
+      if (!fish) return;
+      document.getElementById('stockFishId').value = fishId;
+      document.getElementById('stockType').value = type;
+      document.getElementById('stockWeight').value = '';
+      document.getElementById('stockDate').value = getTodayISO();
+      document.getElementById('stockNote').value = '';
+      const isIn = type === 'IN';
+      document.getElementById('stockModalTitle').textContent = isIn ? `Add Packets — ${fish.name}` : `Remove Packets — ${fish.name}`;
+      document.getElementById('stockModalSub').textContent = isIn ? 'Keriyathu (Packets In)' : 'Poyathu (Packets Out)';
+      document.getElementById('stockBranchWrap').classList.toggle('hidden', isIn);
+      document.getElementById('stockBranch').value = '';
+      const saveBtn = document.getElementById('saveStockBtn');
+      saveBtn.textContent = isIn ? '+ Save Packets In' : '− Save Packets Out';
+      saveBtn.className = isIn ? 'flex-1 py-2.5 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 transition' : 'flex-1 py-2.5 rounded-xl font-bold text-sm text-white bg-brand-500 hover:bg-brand-600 transition';
+      stockModal.classList.remove('hidden'); stockModal.classList.add('flex');
+      setTimeout(() => document.getElementById('stockWeight').focus(), 60);
+    }
+    const closeStockModal = () => { stockModal.classList.add('hidden'); stockModal.classList.remove('flex'); };
+    document.getElementById('closeStockModalBtn').addEventListener('click', closeStockModal);
+    document.getElementById('cancelStockModalBtn').addEventListener('click', closeStockModal);
+    document.querySelectorAll('.quick-pkt').forEach(btn => btn.addEventListener('click', () => { document.getElementById('stockWeight').value = btn.getAttribute('data-pkt'); }));
+
+    document.getElementById('stockForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const fishId = document.getElementById('stockFishId').value;
+      const type = document.getElementById('stockType').value;
+      const qty = parseInt(document.getElementById('stockWeight').value, 10);
+      if (!qty || qty <= 0) return;
+      const fish = fishItems.find(f => f.id === fishId);
+      const branch = type === 'OUT' ? document.getElementById('stockBranch').value : '';
+      logs.push({ id: 'log-' + Date.now(), fishId, fishName: fish?.name || 'Fish', type, weight: qty, branch, date: document.getElementById('stockDate').value || getTodayISO(), note: document.getElementById('stockNote').value.trim(), createdAt: Date.now() });
+      saveState(); closeStockModal(); renderAll();
+      showToast(`${type === 'IN' ? 'Added' : 'Removed'} ${formatPkts(qty)} pkts`);
+    });
+
+    const fishModal = document.getElementById('fishModal');
+    function openFishModal(editId = '') {
+      document.getElementById('editFishId').value = editId;
+      const wrap = document.getElementById('openingStockWrap');
+      if (editId) {
+        const f = fishItems.find(x => x.id === editId);
+        document.getElementById('fishModalTitle').textContent = 'Edit Fish';
+        document.getElementById('fishNameInput').value = f?.name || '';
+        document.getElementById('fishMalInput').value = f?.malayalam || '';
+        document.getElementById('fishCatInput').value = f?.category || 'Meat Fish';
+        wrap.classList.add('hidden');
+      } else {
+        document.getElementById('fishModalTitle').textContent = 'Add New Fish';
+        document.getElementById('fishForm').reset();
+        wrap.classList.remove('hidden');
+      }
+      fishModal.classList.remove('hidden'); fishModal.classList.add('flex');
+      setTimeout(() => document.getElementById('fishNameInput').focus(), 60);
+    }
+    const closeFishModal = () => { fishModal.classList.add('hidden'); fishModal.classList.remove('flex'); };
+    document.getElementById('openAddFishBtn').addEventListener('click', () => openFishModal(''));
+    document.getElementById('closeFishModalBtn').addEventListener('click', closeFishModal);
+    document.getElementById('cancelFishModalBtn').addEventListener('click', closeFishModal);
+
+    document.getElementById('fishForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = document.getElementById('editFishId').value;
+      const data = { name: document.getElementById('fishNameInput').value.trim(), malayalam: document.getElementById('fishMalInput').value.trim(), category: document.getElementById('fishCatInput').value };
+      if (!data.name) return;
+      if (editId) {
+        fishItems = fishItems.map(f => f.id === editId ? { ...f, ...data } : f);
+        logs = logs.map(l => l.fishId === editId ? { ...l, fishName: data.name } : l);
+        showToast('Fish updated');
+      } else {
+        const id = 'fish-' + Date.now();
+        fishItems.push({ id, ...data });
+        const opening = parseInt(document.getElementById('fishOpeningInput').value, 10);
+        if (opening > 0) logs.push({ id: 'log-' + Date.now(), fishId: id, fishName: data.name, type: 'IN', weight: opening, branch: '', date: getTodayISO(), note: 'Opening packets', createdAt: Date.now() });
+        showToast(`Added "${data.name}"`);
+      }
+      saveState(); closeFishModal(); renderAll();
+    });
+
+    document.getElementById('historyFilterFish').addEventListener('change', renderHistory);
+    document.getElementById('historyFilterBranch').addEventListener('change', renderHistory);
+    document.getElementById('historyFilterType').addEventListener('change', renderHistory);
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const rows = getFilteredHistory();
+      if (rows.length === 0) { showToast('No records to export', 'info'); return; }
+      const lines = ['Date,Fish,Type,Packets,Branch,Note', ...rows.map(r => [r.date, `"${String(r.fishName || '').replace(/"/g, '""')}"`, r.type === 'IN' ? 'Packets In' : 'Packets Out', formatPkts(r.weight), `"${String(r.branch || '').replace(/"/g, '""')}"`, `"${String(r.note || '').replace(/"/g, '""')}"`].join(','))];
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `fisherman-stock-${getTodayISO()}.csv`; a.click(); URL.revokeObjectURL(url);
+      showToast('CSV exported');
+    });
+
+    document.getElementById('addBranchForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('newBranchInput').value.trim();
+      if (!name || branches.includes(name)) return;
+      branches.push(name); saveState(); document.getElementById('newBranchInput').value = ''; renderAll(); showToast(`Branch "${name}" added`);
+    });
+
+    document.getElementById('resetDataBtn').addEventListener('click', () => {
+      openConfirm('Reset All Data?', 'This will delete all fish items, branches, and stock history.', () => {
+        fishItems = []; logs = []; branches = []; saveState(); renderAll(); showToast('All data cleared', 'info');
+      });
+    });
+
+    const confirmModal = document.getElementById('confirmModal');
+    function openConfirm(title, text, onOk) {
+      pendingConfirmFn = onOk;
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmText').textContent = text;
+      confirmModal.classList.remove('hidden'); confirmModal.classList.add('flex');
+    }
+    document.getElementById('confirmCancelBtn').addEventListener('click', () => { pendingConfirmFn = null; confirmModal.classList.add('hidden'); confirmModal.classList.remove('flex'); });
+    document.getElementById('confirmOkBtn').addEventListener('click', () => {
+      const fn = pendingConfirmFn; pendingConfirmFn = null;
+      confirmModal.classList.add('hidden'); confirmModal.classList.remove('flex');
+      if (fn) fn();
+    });
+
+    // Load Admin Panel directly on open
+    initAdminPanel();
+  </script>
+</body>
+</html>
