@@ -36,52 +36,72 @@
   </script>
   <style>
     :root {
-      --bg-start: #FFFFFF;
-      --bg-end: #FFFDF9;
+      --bg-start: #F4F7FB;
+      --bg-end: #E9EEF6;
       --brand-orange: #F59E0B;
       --brand-orange-dark: #D97706;
-      --text-primary: #111827;
+      --text-primary: #0F172A;
     }
 
     body {
-      font-family: 'Inter', sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       background:
-        radial-gradient(circle at 10% 0%, rgba(245, 158, 11, 0.08), transparent 40%),
-        radial-gradient(circle at 90% 5%, rgba(255, 152, 0, 0.07), transparent 40%),
-        linear-gradient(180deg, var(--bg-start) 0%, var(--bg-end) 100%);
+        radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.22), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(245, 158, 11, 0.24), transparent 38%),
+        radial-gradient(circle at 75% 85%, rgba(16, 185, 129, 0.16), transparent 40%),
+        radial-gradient(circle at 18% 82%, rgba(168, 85, 247, 0.14), transparent 38%),
+        linear-gradient(145deg, var(--bg-start) 0%, var(--bg-end) 100%);
+      background-attachment: fixed;
       min-height: 100vh;
       color: var(--text-primary);
     }
 
+    /* iOS Liquid Glass Surface */
     .card-surface {
-      background: rgba(255, 255, 255, 0.94);
-      border: 1px solid rgba(245, 158, 11, 0.22);
-      box-shadow: 0 8px 24px -10px rgba(217, 119, 6, 0.12);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.34) 100%);
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 14px 36px -12px rgba(15, 23, 42, 0.14),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.35);
     }
 
     .input-clean {
-      background: #FFFFFF;
-      border: 1px solid rgba(245, 158, 11, 0.32);
-      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+      background: rgba(255, 255, 255, 0.55);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .input-clean:focus {
       outline: none;
-      border-color: #F59E0B;
-      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+      background: rgba(255, 255, 255, 0.82);
+      border-color: rgba(245, 158, 11, 0.7);
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.18), inset 0 1px 2px rgba(255, 255, 255, 0.9);
     }
 
+    /* Liquid Glass Glossy Pill Button */
     .btn-orange {
-      background: linear-gradient(135deg, #FFB020 0%, #F59E0B 60%, #FF9800 100%);
+      background: linear-gradient(135deg, rgba(255, 184, 51, 0.94) 0%, rgba(245, 158, 11, 0.92) 55%, rgba(234, 88, 12, 0.9) 100%);
       color: #FFFFFF;
-      box-shadow: 0 6px 16px -6px rgba(217, 119, 6, 0.45);
-      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow:
+        0 10px 24px -8px rgba(217, 119, 6, 0.55),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.65),
+        inset 0 -1px 2px rgba(180, 83, 9, 0.25);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, filter 0.18s ease;
     }
     .btn-orange:hover {
-      background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
-      box-shadow: 0 8px 20px -6px rgba(217, 119, 6, 0.52);
+      filter: brightness(1.04);
+      box-shadow:
+        0 14px 28px -8px rgba(217, 119, 6, 0.62),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.8);
     }
     .btn-orange:active {
-      transform: scale(0.98);
+      transform: scale(0.96);
     }
 
     .custom-scroll::-webkit-scrollbar {
@@ -89,7 +109,7 @@
       width: 5px;
     }
     .custom-scroll::-webkit-scrollbar-thumb {
-      background: rgba(245, 158, 11, 0.35);
+      background: rgba(15, 23, 42, 0.18);
       border-radius: 999px;
     }
 
