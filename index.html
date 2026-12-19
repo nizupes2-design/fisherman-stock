@@ -12,10 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <!-- Chart.js CDN for Analytics Graph -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <!-- Firebase SDK (Compat for single-file HTML) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <!-- Supabase JS SDK (v2) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -606,30 +604,17 @@
       'abdulvadoodcvv786@gmail.com'
     ];
 
-    // Paste your Firebase config here to enable Cloud Sync & Google Login
-    const firebaseConfig = {
-      apiKey: "AIzaSyAI5s2XLFUEBPj5L64Uh4Vv0Aa-FoQHW3M",
-      authDomain: "fisherman-stock.firebaseapp.com",
-      projectId: "fisherman-stock",
-      storageBucket: "fisherman-stock.firebasestorage.app",
-      messagingSenderId: "359956785323",
-      appId: "1:359956785323:web:75d3b8f9e1d37a0bb8afee",
-      measurementId: "G-9KJJ92ZW21"
-    };
+    // Paste your Supabase Project URL & anon key here
+    const SUPABASE_URL = 'https://qsuayqxxmobhrpptwqch.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_fri778lSvGM2CIzPjxPZ3g_512h_jvu';
 
-    const isFirebaseConfigured = firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith('PASTE_');
-    let fbAuth = null;
-    let fbDb = null;
+    const isSupabaseConfigured =
+      SUPABASE_URL && !SUPABASE_URL.startsWith('PASTE_') &&
+      SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.startsWith('PASTE_');
 
-    if (isFirebaseConfigured && typeof firebase !== 'undefined') {
-      try {
-        firebase.initializeApp(firebaseConfig);
-        fbAuth = firebase.auth();
-        fbDb = firebase.firestore();
-      } catch (err) {
-        console.warn('Firebase init failed:', err);
-      }
-    }
+    const supabaseClient = (isSupabaseConfigured && typeof supabase !== 'undefined')
+      ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
 
     // Storage Keys
     const KEY_FISH = 'fisherman_simple_fish_v1';
@@ -720,14 +705,18 @@
       localStorage.setItem(KEY_BRANCHES, JSON.stringify(branches));
       localStorage.setItem(KEY_PIN, adminPin);
 
-      // Sync to Firestore cloud if Firebase is configured
-      if (fbDb) {
-        fbDb.collection('fisherman').doc('state').set({
-          fishItems,
-          logs,
-          branches,
-          updatedAt: Date.now()
-        }, { merge: true }).catch(err => console.warn('Cloud sync error:', err));
+      // Sync to Supabase Cloud if configured
+      if (supabaseClient) {
+        supabaseClient
+          .from('app_state')
+          .upsert({
+            id: 'main',
+            data: { fishItems, logs, branches },
+            updated_at: new Date().toISOString()
+          })
+          .then(({ error }) => {
+            if (error) console.warn('Supabase sync error:', error);
+          });
       }
     }
 
@@ -1237,30 +1226,20 @@
       }
     }
     document.getElementById('pinUnlockBtn').addEventListener('click', checkPin);
-    pinInput.addEventListener('keydown', e => { if (e.key === 'Enter') checkPin(); });
-
-    // --- Google Sign-In for Allowed Admins ---
+    // --- Google Sign-In for Allowed Admins (Supabase Auth) ---
     const googleSignInBtn = document.getElementById('googleSignInBtn');
     if (googleSignInBtn) {
       googleSignInBtn.addEventListener('click', async () => {
-        if (!fbAuth) {
-          showToast('Add Firebase config in index.html to enable Google Login', 'info');
+        if (!supabaseClient) {
+          showToast('Add Supabase URL & anon key in index.html first', 'info');
           return;
         }
         try {
-          const provider = new firebase.auth.GoogleAuthProvider();
-          const result = await fbAuth.signInWithPopup(provider);
-          const email = (result.user?.email || '').toLowerCase();
-          if (ALLOWED_ADMIN_EMAILS.includes(email)) {
-            isAdminUnlocked = true;
-            pinModal.classList.add('hidden');
-            pinModal.classList.remove('flex');
-            setModeAdmin();
-            showToast(`Welcome, ${email}`);
-          } else {
-            await fbAuth.signOut();
-            showToast('This Google account is not an allowed Admin', 'error');
-          }
+          const { error } = await supabaseClient.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo: window.location.origin + window.location.pathname }
+          });
+          if (error) throw error;
         } catch (err) {
           console.error(err);
           showToast('Google Sign-In failed', 'error');
@@ -1268,17 +1247,48 @@
       });
     }
 
-    // Listen to real-time Cloud updates from Firestore (syncs across both admin devices)
-    if (fbDb) {
-      fbDb.collection('fisherman').doc('state').onSnapshot(doc => {
-        if (!doc.exists) return;
-        const data = doc.data();
-        if (Array.isArray(data.fishItems)) fishItems = data.fishItems;
-        if (Array.isArray(data.logs)) logs = data.logs;
-        if (Array.isArray(data.branches)) branches = data.branches;
-        renderAll();
-      }, err => console.warn('Realtime sync listener error:', err));
+    // Load initial cloud data & keep Google Admin logged in across refreshes
+    async function initSupabase() {
+      if (!supabaseClient) return;
+      try {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        const email = (sessionData?.session?.user?.email || '').toLowerCase();
+        if (email) {
+          if (ALLOWED_ADMIN_EMAILS.includes(email)) {
+            isAdminUnlocked = true;
+            setModeAdmin();
+          } else {
+            await supabaseClient.auth.signOut();
+            showToast('This Google account is not an allowed Admin', 'error');
+          }
+        }
+
+        const { data: row, error } = await supabaseClient
+          .from('app_state')
+          .select('data')
+          .eq('id', 'main')
+          .single();
+
+        if (!error && row?.data) {
+          if (Array.isArray(row.data.fishItems)) {
+            fishItems = row.data.fishItems;
+            localStorage.setItem(KEY_FISH, JSON.stringify(fishItems));
+          }
+          if (Array.isArray(row.data.logs)) {
+            logs = row.data.logs;
+            localStorage.setItem(KEY_LOGS, JSON.stringify(logs));
+          }
+          if (Array.isArray(row.data.branches)) {
+            branches = row.data.branches;
+            localStorage.setItem(KEY_BRANCHES, JSON.stringify(branches));
+          }
+          renderAll();
+        }
+      } catch (err) {
+        console.warn('Supabase init error:', err);
+      }
     }
+    initSupabase();
 
     // --- Admin 3 Tabs ---
     const admTabMap = { stock: 'admTabStock', graph: 'admTabGraph', settings: 'admTabSettings' };
