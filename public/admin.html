@@ -83,7 +83,6 @@
       box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.18), inset 0 1px 2px rgba(255, 255, 255, 0.9);
     }
 
-    /* Liquid Glass Glossy Pill Button */
     .btn-orange {
       background: linear-gradient(135deg, rgba(255, 184, 51, 0.94) 0%, rgba(245, 158, 11, 0.92) 55%, rgba(234, 88, 12, 0.9) 100%);
       color: #FFFFFF;
@@ -104,38 +103,19 @@
       transform: scale(0.96);
     }
 
-    .custom-scroll::-webkit-scrollbar {
-      height: 5px;
-      width: 5px;
-    }
-    .custom-scroll::-webkit-scrollbar-thumb {
-      background: rgba(15, 23, 42, 0.18);
-      border-radius: 999px;
-    }
+    .custom-scroll::-webkit-scrollbar { height: 5px; width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.18); border-radius: 999px; }
 
     @keyframes toastIn {
       from { opacity: 0; transform: translate(-50%, 14px); }
       to { opacity: 1; transform: translate(-50%, 0); }
     }
-    .toast-anim {
-      animation: toastIn 0.2s ease-out forwards;
-    }
-
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      20%, 60% { transform: translateX(-6px); }
-      40%, 80% { transform: translateX(6px); }
-    }
-    .shake-anim {
-      animation: shake 0.32s ease;
-    }
+    .toast-anim { animation: toastIn 0.2s ease-out forwards; }
   </style>
 </head>
 <body class="antialiased selection:bg-brand-200 selection:text-gray-900 pb-16">
 
-  <!-- ===================================== -->
-  <!-- MAIN ADMIN PANEL (DIRECT ACCESS)      -->
-  <!-- ===================================== -->
+  <!-- MAIN ADMIN PANEL -->
   <div id="adminApp" class="max-w-5xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 space-y-5">
     <header class="card-surface rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -144,7 +124,7 @@
         </div>
         <div>
           <h1 class="text-lg font-black text-gray-900 leading-tight">FISHERMAN Admin</h1>
-          <p class="text-xs font-semibold text-brand-600">Supabase Live Cloud Backend</p>
+          <p class="text-xs font-semibold text-brand-600">Supabase Live Cloud Backend • Auto Batch</p>
         </div>
       </div>
       <div class="flex items-center gap-2">
@@ -246,11 +226,15 @@
         <input type="hidden" id="editFishId" />
         <div>
           <label for="fishNameInput" class="block text-xs font-semibold text-gray-700 mb-1">English Name *</label>
-          <input type="text" id="fishNameInput" placeholder="e.g. Chemmeen" required class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-900" />
+          <input type="text" id="fishNameInput" placeholder="e.g. Kera Curry Cut" required class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-900" />
+        </div>
+        <div>
+          <label for="fishCodeInput" class="block text-xs font-semibold text-gray-700 mb-1">Batch Code * (e.g. KRA-CC, KRA-FC, CMN)</label>
+          <input type="text" id="fishCodeInput" placeholder="e.g. KRA-CC" required class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-bold uppercase text-gray-900" />
         </div>
         <div>
           <label for="fishMalInput" class="block text-xs font-semibold text-gray-700 mb-1">Malayalam Name (Optional)</label>
-          <input type="text" id="fishMalInput" placeholder="e.g. ചെമ്മീൻ" class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-900" />
+          <input type="text" id="fishMalInput" placeholder="e.g. കേര" class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-900" />
         </div>
         <div>
           <label for="fishCatInput" class="block text-xs font-semibold text-gray-700 mb-1">Category *</label>
@@ -301,6 +285,9 @@
         <div>
           <label for="stockDate" class="block text-xs font-semibold text-gray-700 mb-1">Date</label>
           <input type="date" id="stockDate" class="input-clean w-full rounded-xl px-3.5 py-2.5 text-sm font-medium" />
+        </div>
+        <div id="stockBatchPreviewWrap" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700">
+          Auto Batch No: <span id="stockBatchPreview" class="font-black"></span>
         </div>
         <div>
           <label for="stockNote" class="block text-xs font-semibold text-gray-700 mb-1">Note (Optional)</label>
@@ -369,6 +356,20 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
+    // --- AUTO DAILY BATCH NUMBER GENERATOR ---
+    function generateBatchNumber(fishCode, dateISO) {
+      const code = (fishCode || 'FSH').trim().toUpperCase().replace(/\s+/g, '-');
+      const dIso = dateISO || getTodayISO();
+      const [, mm, dd] = dIso.split('-');
+      const prefix = `${code}-${dd}${mm}-`;
+      const todayCount = logs.filter(l =>
+        l.type === 'IN' &&
+        l.date === dIso &&
+        (l.batchNumber || '').startsWith(prefix)
+      ).length;
+      return `${prefix}${String(todayCount + 1).padStart(2, '0')}`;
+    }
+
     function formatDate(iso) {
       if (!iso) return '';
       const p = iso.split('-');
@@ -389,7 +390,7 @@
       el.className = `fixed bottom-5 left-1/2 -translate-x-1/2 z-50 toast-anim px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold text-white ${bg}`;
       el.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
     }
 
     function getStockForFish(fishId) {
@@ -447,11 +448,25 @@
       }
     }
 
-    // --- Direct Admin Panel Load (No Login Screen) ---
-    function initAdminPanel() {
-      loadCloudState();
-      renderAll();
+    function openConfirm(title, text, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmText').textContent = text;
+      pendingConfirmFn = onOk;
+      document.getElementById('confirmModal').classList.remove('hidden');
+      document.getElementById('confirmModal').classList.add('flex');
     }
+
+    function closeConfirm() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      document.getElementById('confirmModal').classList.remove('flex');
+      pendingConfirmFn = null;
+    }
+
+    document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+    document.getElementById('confirmOkBtn').addEventListener('click', () => {
+      if (typeof pendingConfirmFn === 'function') pendingConfirmFn();
+      closeConfirm();
+    });
 
     // --- Tabs ---
     const admTabMap = { stock: 'admTabStock', graph: 'admTabGraph', settings: 'admTabSettings' };
@@ -469,6 +484,201 @@
       });
     });
 
+    // --- Timeframe buttons ---
+    document.querySelectorAll('.tf-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        timeframe = btn.getAttribute('data-tf');
+        document.querySelectorAll('.tf-btn').forEach(b => {
+          b.className = 'tf-btn px-3 py-1.5 rounded-xl text-xs font-bold transition text-gray-700 hover:bg-white';
+        });
+        btn.className = 'tf-btn px-3 py-1.5 rounded-xl text-xs font-bold transition btn-orange';
+        renderGraph();
+      });
+    });
+
+    // --- Fish Modal ---
+    function openFishModal(editId = null) {
+      const form = document.getElementById('fishForm');
+      form.reset();
+      document.getElementById('editFishId').value = editId || '';
+      const openingWrap = document.getElementById('openingStockWrap');
+      if (editId) {
+        const fish = fishItems.find(f => f.id === editId);
+        if (!fish) return;
+        document.getElementById('fishModalTitle').textContent = 'Edit Fish';
+        document.getElementById('fishNameInput').value = fish.name || '';
+        document.getElementById('fishCodeInput').value = fish.code || '';
+        document.getElementById('fishMalInput').value = fish.malayalam || '';
+        document.getElementById('fishCatInput').value = fish.category || 'Meat Fish';
+        openingWrap.classList.add('hidden');
+      } else {
+        document.getElementById('fishModalTitle').textContent = 'Add New Fish';
+        openingWrap.classList.remove('hidden');
+      }
+      const modal = document.getElementById('fishModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFishModal() {
+      const modal = document.getElementById('fishModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('openAddFishBtn').addEventListener('click', () => openFishModal(null));
+    document.getElementById('closeFishModalBtn').addEventListener('click', closeFishModal);
+    document.getElementById('cancelFishModalBtn').addEventListener('click', closeFishModal);
+
+    document.getElementById('fishForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = document.getElementById('editFishId').value;
+      const name = document.getElementById('fishNameInput').value.trim();
+      const code = document.getElementById('fishCodeInput').value.trim().toUpperCase().replace(/\s+/g, '-');
+      const malayalam = document.getElementById('fishMalInput').value.trim();
+      const category = document.getElementById('fishCatInput').value;
+      const opening = Number(document.getElementById('fishOpeningInput').value) || 0;
+
+      if (!name || !code) return;
+
+      if (editId) {
+        const fish = fishItems.find(f => f.id === editId);
+        if (fish) {
+          fish.name = name;
+          fish.code = code;
+          fish.malayalam = malayalam;
+          fish.category = category;
+        }
+        showToast('Fish updated');
+      } else {
+        const newId = 'fish-' + Date.now();
+        fishItems.push({ id: newId, name, code, malayalam, category });
+        if (opening > 0) {
+          const today = getTodayISO();
+          const batchNumber = generateBatchNumber(code, today);
+          logs.push({
+            id: 'log-' + Date.now(),
+            fishId: newId,
+            fishName: name,
+            type: 'IN',
+            weight: opening,
+            branch: '',
+            date: today,
+            batchNumber,
+            note: 'Opening stock',
+            createdAt: Date.now()
+          });
+        }
+        showToast(`${name} (${code}) added`);
+      }
+
+      saveState();
+      renderAll();
+      closeFishModal();
+    });
+
+    // --- Stock Modal ---
+    function updateStockBatchPreview() {
+      const type = document.getElementById('stockType').value;
+      const wrap = document.getElementById('stockBatchPreviewWrap');
+      if (type !== 'IN') { wrap.classList.add('hidden'); return; }
+      const fishId = document.getElementById('stockFishId').value;
+      const fish = fishItems.find(f => f.id === fishId);
+      const dateISO = document.getElementById('stockDate').value || getTodayISO();
+      const code = fish?.code || (fish?.name || 'FSH').slice(0, 3).toUpperCase();
+      document.getElementById('stockBatchPreview').textContent = generateBatchNumber(code, dateISO);
+      wrap.classList.remove('hidden');
+    }
+
+    function openStockModal(fishId, type) {
+      const fish = fishItems.find(f => f.id === fishId);
+      if (!fish) return;
+      document.getElementById('stockForm').reset();
+      document.getElementById('stockFishId').value = fishId;
+      document.getElementById('stockType').value = type;
+      document.getElementById('stockDate').value = getTodayISO();
+      document.getElementById('stockModalTitle').textContent = type === 'IN' ? 'Add Stock (IN)' : 'Remove Stock (OUT)';
+      document.getElementById('stockModalSub').textContent = `${fish.name}${fish.code ? ' • ' + fish.code : ''} (Now: ${formatPkts(getStockForFish(fishId))} pkts)`;
+      document.getElementById('stockBranchWrap').classList.toggle('hidden', type !== 'OUT');
+      updateStockBatchPreview();
+      const modal = document.getElementById('stockModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeStockModal() {
+      const modal = document.getElementById('stockModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('closeStockModalBtn').addEventListener('click', closeStockModal);
+    document.getElementById('cancelStockModalBtn').addEventListener('click', closeStockModal);
+    document.getElementById('stockDate').addEventListener('change', updateStockBatchPreview);
+    document.querySelectorAll('.quick-pkt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('stockWeight').value = btn.getAttribute('data-pkt');
+      });
+    });
+
+    document.getElementById('stockForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const fishId = document.getElementById('stockFishId').value;
+      const type = document.getElementById('stockType').value;
+      const weight = Math.round(Number(document.getElementById('stockWeight').value) || 0);
+      const date = document.getElementById('stockDate').value || getTodayISO();
+      const branch = type === 'OUT' ? document.getElementById('stockBranch').value : '';
+      const note = document.getElementById('stockNote').value.trim();
+      const fish = fishItems.find(f => f.id === fishId);
+      if (!fish || weight <= 0) return;
+
+      const fishCode = fish.code || (fish.name || 'FSH').slice(0, 3).toUpperCase();
+      const batchNumber = type === 'IN' ? generateBatchNumber(fishCode, date) : '';
+
+      logs.push({
+        id: 'log-' + Date.now(),
+        fishId,
+        fishName: fish.name,
+        type,
+        weight,
+        branch,
+        date,
+        batchNumber,
+        note,
+        createdAt: Date.now()
+      });
+
+      saveState();
+      renderAll();
+      closeStockModal();
+      showToast(type === 'IN' ? `+${weight} pkts • Batch ${batchNumber}` : `−${weight} pkts ${fish.name}`);
+    });
+
+    // --- Branches ---
+    document.getElementById('addBranchForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const val = document.getElementById('newBranchInput').value.trim();
+      if (!val) return;
+      if (!branches.includes(val)) {
+        branches.push(val);
+        saveState();
+        renderAll();
+        showToast(`Added "${val}"`);
+      }
+      document.getElementById('newBranchInput').value = '';
+    });
+
+    document.getElementById('resetDataBtn').addEventListener('click', () => {
+      openConfirm('Reset ALL Data?', 'This will delete all fish, logs, and branches.', () => {
+        fishItems = [];
+        logs = [];
+        branches = ['Kochi Main'];
+        saveState();
+        renderAll();
+        showToast('All data reset', 'info');
+      });
+    });
+
     // --- Render Fish List ---
     function renderAdminList() {
       document.getElementById('admTotalStock').textContent = `${formatPkts(getTotalStock())} pkts`;
@@ -482,12 +692,15 @@
 
       list.innerHTML = fishItems.map(f => {
         const stock = getStockForFish(f.id);
+        const latestBatch = [...logs].reverse().find(l => l.fishId === f.id && l.type === 'IN' && l.batchNumber)?.batchNumber;
         return `
           <div class="card-surface rounded-3xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <h3 class="text-base font-black text-gray-900">${escapeHtml(f.name)}</h3>
+                ${f.code ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-gray-900 text-white">${escapeHtml(f.code)}</span>` : ''}
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${f.category === 'Meat Fish' ? 'bg-brand-100 text-brand-700' : 'bg-gray-100 text-gray-700'}">${escapeHtml(f.category || 'Fish')}</span>
+                ${latestBatch ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Batch: ${escapeHtml(latestBatch)}</span>` : ''}
               </div>
               <p class="text-xs text-gray-500 mt-0.5">${f.malayalam ? escapeHtml(f.malayalam) + ' • ' : ''}Available: <strong class="text-gray-900 tabular-nums">${formatPkts(stock)} pkts</strong></p>
             </div>
@@ -508,8 +721,11 @@
           const id = btn.getAttribute('data-quick-in');
           const fish = fishItems.find(f => f.id === id);
           if (!fish) return;
-          logs.push({ id: 'log-' + Date.now(), fishId: id, fishName: fish.name, type: 'IN', weight: 1, branch: '', date: getTodayISO(), note: 'Quick +1', createdAt: Date.now() });
-          saveState(); renderAll(); showToast(`+1 pkt ${fish.name}`);
+          const today = getTodayISO();
+          const fishCode = fish.code || (fish.name || 'FSH').slice(0, 3).toUpperCase();
+          const batchNumber = generateBatchNumber(fishCode, today);
+          logs.push({ id: 'log-' + Date.now(), fishId: id, fishName: fish.name, type: 'IN', weight: 1, branch: '', date: today, batchNumber, note: 'Quick +1', createdAt: Date.now() });
+          saveState(); renderAll(); showToast(`+1 pkt ${fish.name} (${batchNumber})`);
         });
       });
 
@@ -518,7 +734,7 @@
           const id = btn.getAttribute('data-quick-out');
           const fish = fishItems.find(f => f.id === id);
           if (!fish) return;
-          logs.push({ id: 'log-' + Date.now(), fishId: id, fishName: fish.name, type: 'OUT', weight: 1, branch: '', date: getTodayISO(), note: 'Quick −1', createdAt: Date.now() });
+          logs.push({ id: 'log-' + Date.now(), fishId: id, fishName: fish.name, type: 'OUT', weight: 1, branch: '', date: getTodayISO(), batchNumber: '', note: 'Quick −1', createdAt: Date.now() });
           saveState(); renderAll(); showToast(`−1 pkt ${fish.name}`);
         });
       });
@@ -565,6 +781,62 @@
         });
       });
     }
+
+    function renderHistory() {
+      const fishFilterEl = document.getElementById('historyFilterFish');
+      const curFish = fishFilterEl.value;
+      fishFilterEl.innerHTML = `<option value="ALL">All Fish</option>` + fishItems.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`).join('');
+      if (curFish === 'ALL' || fishItems.some(f => f.id === curFish)) fishFilterEl.value = curFish;
+
+      const fFish = fishFilterEl.value;
+      const fBranch = document.getElementById('historyFilterBranch').value;
+      const fType = document.getElementById('historyFilterType').value;
+
+      const filtered = [...logs].reverse().filter(l => {
+        if (fFish !== 'ALL' && l.fishId !== fFish) return false;
+        if (fBranch !== 'ALL' && l.branch !== fBranch) return false;
+        if (fType !== 'ALL' && l.type !== fType) return false;
+        return true;
+      });
+
+      document.getElementById('historyCount').textContent = filtered.length;
+      const list = document.getElementById('historyList');
+      if (filtered.length === 0) {
+        list.innerHTML = `<p class="py-6 text-center text-xs text-gray-400">No history records found.</p>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(l => `
+        <div class="py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${l.type === 'IN' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${l.type}</span>
+              <span class="text-xs font-extrabold text-gray-900">${escapeHtml(l.fishName)}</span>
+              ${l.batchNumber ? `<span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-gray-900 text-white">${escapeHtml(l.batchNumber)}</span>` : ''}
+            </div>
+            <p class="text-[11px] text-gray-500 mt-0.5">${formatDate(l.date)}${l.branch ? ' • ' + escapeHtml(l.branch) : ''}${l.note ? ' • ' + escapeHtml(l.note) : ''}</p>
+          </div>
+          <span class="text-sm font-black tabular-nums ${l.type === 'IN' ? 'text-emerald-700' : 'text-gray-900'}">${l.type === 'IN' ? '+' : '−'}${formatPkts(l.weight)} pkts</span>
+        </div>
+      `).join('');
+    }
+
+    ['historyFilterFish', 'historyFilterBranch', 'historyFilterType'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderHistory);
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const rows = [['Date', 'Type', 'Fish', 'Batch Number', 'Packets', 'Branch', 'Note']];
+      logs.forEach(l => rows.push([l.date || '', l.type || '', l.fishName || '', l.batchNumber || '', l.weight || 0, l.branch || '', l.note || '']));
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fisherman-stock-${getTodayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
 
     function renderGraph() {
       const canvas = document.getElementById('movementChart');
@@ -614,63 +886,21 @@
       document.getElementById('graphTotalOut').textContent = `${formatPkts(outData.reduce((a, b) => a + b, 0))} pkts`;
 
       if (chartInstance) chartInstance.destroy();
-      chartInstance = new Chart(canvas.getContext('2d'), {
+      chartInstance = new Chart(canvas, {
         type: 'bar',
-        data: { labels, datasets: [{ label: 'Packets In', data: inData, backgroundColor: '#F59E0B', borderRadius: 8 }, { label: 'Packets Out', data: outData, backgroundColor: '#111827', borderRadius: 8 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
-      });
-    }
-
-    function getFilteredHistory() {
-      const fId = document.getElementById('historyFilterFish').value;
-      const bF = document.getElementById('historyFilterBranch').value;
-      const tF = document.getElementById('historyFilterType').value;
-      return logs.filter(l => (fId === 'ALL' || l.fishId === fId) && (bF === 'ALL' || l.branch === bF) && (tF === 'ALL' || l.type === tF))
-        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
-    }
-
-    function renderHistory() {
-      const sel = document.getElementById('historyFilterFish');
-      const cur = sel.value;
-      sel.innerHTML = `<option value="ALL">All Fish</option>` + fishItems.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`).join('');
-      if (cur && (cur === 'ALL' || fishItems.some(f => f.id === cur))) sel.value = cur;
-
-      const rows = getFilteredHistory();
-      document.getElementById('historyCount').textContent = rows.length;
-      const list = document.getElementById('historyList');
-      if (rows.length === 0) {
-        list.innerHTML = `<p class="text-xs text-gray-400 py-8 text-center">No stock history recorded yet.</p>`;
-        return;
-      }
-
-      list.innerHTML = rows.map(l => {
-        const isIn = l.type === 'IN';
-        return `
-          <div class="py-3 flex items-center justify-between gap-3">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-bold text-sm text-gray-900">${escapeHtml(l.fishName || 'Fish')}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isIn ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-100 text-brand-700'}">${isIn ? '↓ IN' : '↑ OUT'}</span>
-                ${l.branch ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700 border border-gray-200">${escapeHtml(l.branch)}</span>` : ''}
-              </div>
-              <p class="text-[11px] text-gray-500 mt-0.5">${formatDate(l.date)}${l.note ? ' • ' + escapeHtml(l.note) : ''}</p>
-            </div>
-            <div class="flex items-center gap-3 shrink-0">
-              <span class="text-sm font-black tabular-nums ${isIn ? 'text-emerald-700' : 'text-gray-900'}">${isIn ? '+' : '−'}${formatPkts(l.weight)} pkts</span>
-              <button type="button" data-del-log="${escapeHtml(l.id)}" class="del-log-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold">Delete</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      document.querySelectorAll('.del-log-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = btn.getAttribute('data-del-log');
-          openConfirm('Delete Entry?', 'Remove this stock movement record?', () => {
-            logs = logs.filter(l => l.id !== id);
-            saveState(); renderAll(); showToast('Entry deleted');
-          });
-        });
+        data: {
+          labels,
+          datasets: [
+            { label: 'IN (pkts)', data: inData, backgroundColor: 'rgba(16, 185, 129, 0.8)', borderRadius: 8 },
+            { label: 'OUT (pkts)', data: outData, backgroundColor: 'rgba(245, 158, 11, 0.85)', borderRadius: 8 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top' } },
+          scales: { y: { beginAtZero: true } }
+        }
       });
     }
 
@@ -681,140 +911,8 @@
       renderGraph();
     }
 
-    // --- Modals & Events ---
-    document.querySelectorAll('.tf-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        timeframe = btn.getAttribute('data-tf');
-        document.querySelectorAll('.tf-btn').forEach(b => b.className = 'tf-btn px-3 py-1.5 rounded-xl text-xs font-bold transition text-gray-700 hover:bg-white');
-        btn.className = 'tf-btn px-3 py-1.5 rounded-xl text-xs font-bold transition btn-orange';
-        renderGraph();
-      });
-    });
-
-    const stockModal = document.getElementById('stockModal');
-    function openStockModal(fishId, type) {
-      const fish = fishItems.find(f => f.id === fishId);
-      if (!fish) return;
-      document.getElementById('stockFishId').value = fishId;
-      document.getElementById('stockType').value = type;
-      document.getElementById('stockWeight').value = '';
-      document.getElementById('stockDate').value = getTodayISO();
-      document.getElementById('stockNote').value = '';
-      const isIn = type === 'IN';
-      document.getElementById('stockModalTitle').textContent = isIn ? `Add Packets — ${fish.name}` : `Remove Packets — ${fish.name}`;
-      document.getElementById('stockModalSub').textContent = isIn ? 'Keriyathu (Packets In)' : 'Poyathu (Packets Out)';
-      document.getElementById('stockBranchWrap').classList.toggle('hidden', isIn);
-      document.getElementById('stockBranch').value = '';
-      const saveBtn = document.getElementById('saveStockBtn');
-      saveBtn.textContent = isIn ? '+ Save Packets In' : '− Save Packets Out';
-      saveBtn.className = isIn ? 'flex-1 py-2.5 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 transition' : 'flex-1 py-2.5 rounded-xl font-bold text-sm text-white bg-brand-500 hover:bg-brand-600 transition';
-      stockModal.classList.remove('hidden'); stockModal.classList.add('flex');
-      setTimeout(() => document.getElementById('stockWeight').focus(), 60);
-    }
-    const closeStockModal = () => { stockModal.classList.add('hidden'); stockModal.classList.remove('flex'); };
-    document.getElementById('closeStockModalBtn').addEventListener('click', closeStockModal);
-    document.getElementById('cancelStockModalBtn').addEventListener('click', closeStockModal);
-    document.querySelectorAll('.quick-pkt').forEach(btn => btn.addEventListener('click', () => { document.getElementById('stockWeight').value = btn.getAttribute('data-pkt'); }));
-
-    document.getElementById('stockForm').addEventListener('submit', e => {
-      e.preventDefault();
-      const fishId = document.getElementById('stockFishId').value;
-      const type = document.getElementById('stockType').value;
-      const qty = parseInt(document.getElementById('stockWeight').value, 10);
-      if (!qty || qty <= 0) return;
-      const fish = fishItems.find(f => f.id === fishId);
-      const branch = type === 'OUT' ? document.getElementById('stockBranch').value : '';
-      logs.push({ id: 'log-' + Date.now(), fishId, fishName: fish?.name || 'Fish', type, weight: qty, branch, date: document.getElementById('stockDate').value || getTodayISO(), note: document.getElementById('stockNote').value.trim(), createdAt: Date.now() });
-      saveState(); closeStockModal(); renderAll();
-      showToast(`${type === 'IN' ? 'Added' : 'Removed'} ${formatPkts(qty)} pkts`);
-    });
-
-    const fishModal = document.getElementById('fishModal');
-    function openFishModal(editId = '') {
-      document.getElementById('editFishId').value = editId;
-      const wrap = document.getElementById('openingStockWrap');
-      if (editId) {
-        const f = fishItems.find(x => x.id === editId);
-        document.getElementById('fishModalTitle').textContent = 'Edit Fish';
-        document.getElementById('fishNameInput').value = f?.name || '';
-        document.getElementById('fishMalInput').value = f?.malayalam || '';
-        document.getElementById('fishCatInput').value = f?.category || 'Meat Fish';
-        wrap.classList.add('hidden');
-      } else {
-        document.getElementById('fishModalTitle').textContent = 'Add New Fish';
-        document.getElementById('fishForm').reset();
-        wrap.classList.remove('hidden');
-      }
-      fishModal.classList.remove('hidden'); fishModal.classList.add('flex');
-      setTimeout(() => document.getElementById('fishNameInput').focus(), 60);
-    }
-    const closeFishModal = () => { fishModal.classList.add('hidden'); fishModal.classList.remove('flex'); };
-    document.getElementById('openAddFishBtn').addEventListener('click', () => openFishModal(''));
-    document.getElementById('closeFishModalBtn').addEventListener('click', closeFishModal);
-    document.getElementById('cancelFishModalBtn').addEventListener('click', closeFishModal);
-
-    document.getElementById('fishForm').addEventListener('submit', e => {
-      e.preventDefault();
-      const editId = document.getElementById('editFishId').value;
-      const data = { name: document.getElementById('fishNameInput').value.trim(), malayalam: document.getElementById('fishMalInput').value.trim(), category: document.getElementById('fishCatInput').value };
-      if (!data.name) return;
-      if (editId) {
-        fishItems = fishItems.map(f => f.id === editId ? { ...f, ...data } : f);
-        logs = logs.map(l => l.fishId === editId ? { ...l, fishName: data.name } : l);
-        showToast('Fish updated');
-      } else {
-        const id = 'fish-' + Date.now();
-        fishItems.push({ id, ...data });
-        const opening = parseInt(document.getElementById('fishOpeningInput').value, 10);
-        if (opening > 0) logs.push({ id: 'log-' + Date.now(), fishId: id, fishName: data.name, type: 'IN', weight: opening, branch: '', date: getTodayISO(), note: 'Opening packets', createdAt: Date.now() });
-        showToast(`Added "${data.name}"`);
-      }
-      saveState(); closeFishModal(); renderAll();
-    });
-
-    document.getElementById('historyFilterFish').addEventListener('change', renderHistory);
-    document.getElementById('historyFilterBranch').addEventListener('change', renderHistory);
-    document.getElementById('historyFilterType').addEventListener('change', renderHistory);
-
-    document.getElementById('exportCsvBtn').addEventListener('click', () => {
-      const rows = getFilteredHistory();
-      if (rows.length === 0) { showToast('No records to export', 'info'); return; }
-      const lines = ['Date,Fish,Type,Packets,Branch,Note', ...rows.map(r => [r.date, `"${String(r.fishName || '').replace(/"/g, '""')}"`, r.type === 'IN' ? 'Packets In' : 'Packets Out', formatPkts(r.weight), `"${String(r.branch || '').replace(/"/g, '""')}"`, `"${String(r.note || '').replace(/"/g, '""')}"`].join(','))];
-      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = `fisherman-stock-${getTodayISO()}.csv`; a.click(); URL.revokeObjectURL(url);
-      showToast('CSV exported');
-    });
-
-    document.getElementById('addBranchForm').addEventListener('submit', e => {
-      e.preventDefault();
-      const name = document.getElementById('newBranchInput').value.trim();
-      if (!name || branches.includes(name)) return;
-      branches.push(name); saveState(); document.getElementById('newBranchInput').value = ''; renderAll(); showToast(`Branch "${name}" added`);
-    });
-
-    document.getElementById('resetDataBtn').addEventListener('click', () => {
-      openConfirm('Reset All Data?', 'This will delete all fish items, branches, and stock history.', () => {
-        fishItems = []; logs = []; branches = []; saveState(); renderAll(); showToast('All data cleared', 'info');
-      });
-    });
-
-    const confirmModal = document.getElementById('confirmModal');
-    function openConfirm(title, text, onOk) {
-      pendingConfirmFn = onOk;
-      document.getElementById('confirmTitle').textContent = title;
-      document.getElementById('confirmText').textContent = text;
-      confirmModal.classList.remove('hidden'); confirmModal.classList.add('flex');
-    }
-    document.getElementById('confirmCancelBtn').addEventListener('click', () => { pendingConfirmFn = null; confirmModal.classList.add('hidden'); confirmModal.classList.remove('flex'); });
-    document.getElementById('confirmOkBtn').addEventListener('click', () => {
-      const fn = pendingConfirmFn; pendingConfirmFn = null;
-      confirmModal.classList.add('hidden'); confirmModal.classList.remove('flex');
-      if (fn) fn();
-    });
-
-    // Load Admin Panel directly on open
-    initAdminPanel();
+    loadCloudState();
+    renderAll();
   </script>
 </body>
 </html>
